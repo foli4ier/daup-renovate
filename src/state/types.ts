@@ -160,6 +160,39 @@ export type ThreadMessage = {
   pictureId?: string;
 };
 
+/** One room read from the property's floor plan. Sizes are square metres. */
+export type FloorRoom = {
+  id: string;
+  /** Name as written on the plan. */
+  name: string;
+  sizeM2: number;
+  /** Metres from the south-west corner of the ground floor. */
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  /** Matched zone. Missing when the room is unmatched. */
+  zoneId?: string;
+  /** Left out of the walk. The shell of the room stays. */
+  skipped: boolean;
+  /** Zone size at match time, kept so the owner can switch back. */
+  typedM2?: number;
+  /** Present when the plan size and the typed size disagree. Typed is the default. */
+  sizeChoice?: "typed" | "plan";
+};
+
+/** The one floor plan on a property. Every plan on that property uses this walk. */
+export type FloorPlan = {
+  id: string;
+  propertyId: string;
+  photoUrl: string;
+  photoWidth: number;
+  photoHeight: number;
+  /** The photo looked like more than one floor. The walk uses the ground floor. */
+  multiFloor: boolean;
+  rooms: FloorRoom[];
+};
+
 export type State = {
   version: 2;
   sample: boolean;
@@ -172,12 +205,17 @@ export type State = {
   requests: CalloutRequest[];
   /** Zone threads. The owner posts for now; authorId is ready for other people. */
   messages: ThreadMessage[];
+  /** One plan photo per property. Older documents omit the list. */
+  floorPlans?: FloorPlan[];
   activePropertyId: string;
   activePlanId: string | null;
 };
 
 export function withMessages(state: State): State {
-  return Array.isArray(state.messages) ? state : { ...state, messages: [] };
+  const messages = Array.isArray(state.messages) ? state.messages : [];
+  const floorPlans = Array.isArray(state.floorPlans) ? state.floorPlans : [];
+  if (messages === state.messages && floorPlans === state.floorPlans) return state;
+  return { ...state, messages, floorPlans };
 }
 
 export function emptyLink(planId: string, zoneId: string): PlanLink {

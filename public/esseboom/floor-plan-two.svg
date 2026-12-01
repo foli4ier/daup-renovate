@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="900" viewBox="0 0 480 900">
+  <rect width="480" height="900" fill="#c4a574"/>
+  <g stroke="#e7d7b4" stroke-width="1">
+    <line x1="0" y1="36" x2="480" y2="36"/>
+    <line x1="0" y1="72" x2="480" y2="72"/>
+    <line x1="0" y1="108" x2="480" y2="108"/>
+    <line x1="0" y1="144" x2="480" y2="144"/>
+    <line x1="0" y1="180" x2="480" y2="180"/>
+    <line x1="0" y1="216" x2="480" y2="216"/>
+    <line x1="0" y1="252" x2="480" y2="252"/>
+    <line x1="0" y1="288" x2="480" y2="288"/>
+    <line x1="0" y1="324" x2="480" y2="324"/>
+    <line x1="0" y1="360" x2="480" y2="360"/>
+    <line x1="0" y1="396" x2="480" y2="396"/>
+    <line x1="0" y1="432" x2="480" y2="432"/>
+    <line x1="0" y1="468" x2="480" y2="468"/>
+    <line x1="0" y1="504" x2="480" y2="504"/>
+    <line x1="0" y1="540" x2="480" y2="540"/>
+    <line x1="0" y1="576" x2="480" y2="576"/>
+    <line x1="0" y1="612" x2="480" y2="612"/>
+    <line x1="0" y1="648" x2="480" y2="648"/>
+    <line x1="0" y1="684" x2="480" y2="684"/>
+    <line x1="0" y1="720" x2="480" y2="720"/>
+    <line x1="0" y1="756" x2="480" y2="756"/>
+    <line x1="0" y1="792" x2="480" y2="792"/>
+    <line x1="0" y1="828" x2="480" y2="828"/>
+    <line x1="0" y1="864" x2="480" y2="864"/>
+  </g>
+  <g fill="#243e78" font-family="Segoe UI, sans-serif" font-size="20">
+    <text x="36" y="70">Ground floor</text>
+    <text x="36" y="500">Upper floor</text>
+  </g>
+  <g fill="none" stroke="#2a3f73" stroke-width="3">
+    <rect x="36" y="90" width="180" height="120"/>
+    <rect x="216" y="90" width="210" height="160"/>
+    <rect x="36" y="210" width="180" height="150"/>
+    <rect x="216" y="250" width="210" height="150"/>
+    <rect x="36" y="530" width="180" height="140"/>
+    <rect x="216" y="530" width="210" height="180"/>
+  </g>
+  <g fill="#243e78" font-family="Segoe UI, sans-serif" font-size="16">
+    <text x="80" y="155">Kitchen</text>
+    <text x="270" y="170">Living</text>
+    <text x="80" y="290">Bed 2</text>
+    <text x="270" y="330">Dining</text>
+    <text x="80" y="600">Bedroom</text>
+    <text x="270" y="620">Bedroom</text>
+  </g>
+</svg>

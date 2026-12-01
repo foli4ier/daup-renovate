@@ -26,7 +26,7 @@ export type PictureBytes = {
   delete(ids: string[]): Promise<void>;
 };
 
-type SlotKind = "photo" | "proposal" | "before" | "after";
+type SlotKind = "photo" | "proposal" | "before" | "after" | "floor";
 
 type Slot = {
   kind: SlotKind;
@@ -42,6 +42,7 @@ export type OpenedPlan = {
 function pictureId(kind: SlotKind, id: string): string {
   if (kind === "photo") return `photo:${id}`;
   if (kind === "proposal") return `proposal:${id}`;
+  if (kind === "floor") return `floor:${id}`;
   if (kind === "before") return `request:${id}:before`;
   return `request:${id}:after`;
 }
@@ -73,6 +74,10 @@ function slots(state: State): Slot[] {
     out.push({ kind: "before", id: request.id, value: typeof request.beforeUrl === "string" ? request.beforeUrl : "" });
     out.push({ kind: "after", id: request.id, value: typeof request.afterUrl === "string" ? request.afterUrl : "" });
   }
+  for (const plan of state.floorPlans ?? []) {
+    if (!plan || typeof plan.id !== "string") continue;
+    out.push({ kind: "floor", id: plan.id, value: typeof plan.photoUrl === "string" ? plan.photoUrl : "" });
+  }
   return out;
 }
 
@@ -97,6 +102,10 @@ function writeSlots(state: State, values: Map<string, string>): State {
         beforeUrl: before === undefined ? request.beforeUrl : before,
         afterUrl: after === undefined ? request.afterUrl : after,
       };
+    }),
+    floorPlans: (state.floorPlans ?? []).map((plan) => {
+      const next = values.get(pictureId("floor", plan.id));
+      return next === undefined ? plan : { ...plan, photoUrl: next };
     }),
   };
 }

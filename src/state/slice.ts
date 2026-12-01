@@ -26,6 +26,7 @@ export function sliceProperty(state: State, propertyId: string): State {
     proposals: state.proposals.filter((proposal) => planIds.has(proposal.planId) && zoneIds.has(proposal.zoneId)),
     requests: state.requests.filter((request) => planIds.has(request.planId) && zoneIds.has(request.zoneId)),
     messages: (state.messages ?? []).filter((message) => zoneIds.has(message.zoneId)),
+    floorPlans: (state.floorPlans ?? []).filter((plan) => plan.propertyId === propertyId),
     activePropertyId: propertyId,
     activePlanId,
   };
@@ -57,7 +58,8 @@ export function isEffectivelyEmpty(slice: State): boolean {
     slice.proposals.length ||
     slice.requests.length ||
     slice.links.length ||
-    messages.length
+    messages.length ||
+    (slice.floorPlans ?? []).length
   ) {
     return false;
   }
@@ -80,6 +82,7 @@ export function planFingerprint(state: State, propertyId: string): string {
     proposals: slice.proposals,
     requests: slice.requests,
     messages: slice.messages,
+    floorPlans: slice.floorPlans ?? [],
   });
 }
 
@@ -148,6 +151,10 @@ export function mergeProperty(base: State, propertyId: string, incoming: State):
     messages: [
       ...(base.messages ?? []).filter((message) => keptZoneIds.has(message.zoneId)),
       ...next.messages.filter((message) => zoneIds.has(message.zoneId) && !keptZoneIds.has(message.zoneId)),
+    ],
+    floorPlans: [
+      ...(base.floorPlans ?? []).filter((plan) => plan.propertyId !== propertyId),
+      ...(next.floorPlans ?? []).filter((plan) => plan.propertyId === propertyId),
     ],
     activePropertyId: base.activePropertyId,
     activePlanId,

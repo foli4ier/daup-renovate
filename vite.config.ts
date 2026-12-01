@@ -3,6 +3,7 @@ import { defineConfig, type Connect, type Plugin } from "vite";
 import { DEFAULT_SEED_ORIGIN } from "./src/lib/propertyLoad";
 import { PROPERTY_LIST_URL } from "./src/lib/properties";
 import { handlePropertyPost } from "./src/lib/propertyRoute";
+import { esseboomReading } from "./src/lib/floorPlan";
 import { handleRenovateRequest } from "./src/lib/renovateRoute";
 
 type BodyRequest = {
@@ -109,6 +110,42 @@ function attach(server: { middlewares: Connect.Server }, allowMock: boolean) {
     }
     if (url.startsWith("/api/health")) {
       send(res, 200, { ok: true, ai: false });
+      return;
+    }
+    if (url.startsWith("/api/floor-plan") && req.method === "POST") {
+      // Local stand-in. The Worker uses the vision model already bound for uploaded afters.
+      // A tiny picture fails. A tall picture stands in for a plan that shows more than one floor.
+      try {
+        const raw = await readBody(req);
+        const body = raw ? (JSON.parse(raw) as { imageBase64?: string; width?: number; height?: number }) : {};
+        const image = body.imageBase64 ?? "";
+        if (image.length < 2500) {
+          send(res, 200, { ok: false });
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1400));
+        const width = body.width ?? 1;
+        const height = body.height ?? 1;
+        const reading = esseboomReading(height > width * 1.2);
+        send(res, 200, {
+          ok: true,
+          text: JSON.stringify({
+            floors: reading.multiFloor ? 2 : 1,
+            rooms: reading.rooms.map((room) => ({
+              name: room.name,
+              size: room.sizeM2,
+              unit: "m2",
+              floor: "ground",
+              x: room.x,
+              y: room.y,
+              w: room.w,
+              d: room.d,
+            })),
+          }),
+        });
+      } catch {
+        send(res, 200, { ok: false });
+      }
       return;
     }
     if (url.startsWith("/api/describe") && req.method === "POST") {
