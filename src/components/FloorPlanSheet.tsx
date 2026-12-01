@@ -103,7 +103,7 @@ export function FloorPlanSheet({
         </>
       }
     >
-      <p>{mode === "replace" ? copy.replaceFloorHelp : copy.floorPlanHelp}</p>
+      {photo ? null : <p>{mode === "replace" ? copy.replaceFloorHelp : copy.floorPlanHelp}</p>}
       {photo ? (
         <>
           <div className="photo-stage floor-stage">

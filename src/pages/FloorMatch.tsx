@@ -52,15 +52,17 @@ export default function FloorMatch() {
 
   return (
     <div className="page floor-match">
-      <Wordmark />
-      <p className="kicker">{copy.zonesWord}</p>
-      <h1>{copy.matchRooms}</h1>
-      <p className="meta">{plan.name}</p>
-      <button className="floor-plan-stage" type="button" onClick={() => setPhotoOpen(true)}>
-        <img src={current.photoUrl} alt="" />
-        <span>{copy.roomsOnPlan(current.rooms.length)}</span>
-      </button>
-      {current.multiFloor ? <p className="meta">{copy.multiFloor}</p> : null}
+      <div className="floor-head">
+        <Wordmark />
+        <p className="kicker">{copy.zonesWord}</p>
+        <h1>{copy.matchRooms}</h1>
+        <p className="meta">{plan.name}</p>
+        <button className="floor-plan-stage" type="button" onClick={() => setPhotoOpen(true)}>
+          <img src={current.photoUrl} alt="" />
+          <span>{copy.roomsOnPlan(current.rooms.length)}</span>
+        </button>
+        {current.multiFloor ? <p className="meta">{copy.multiFloor}</p> : null}
+      </div>
       <div className="floor-rows">
         {current.rooms.map((item) => {
           const zone = item.zoneId ? zones.find((entry) => entry.id === item.zoneId) : undefined;

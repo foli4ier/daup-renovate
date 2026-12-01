@@ -27,7 +27,7 @@ export const NOW_FINISH: Finish = {
   metal: "#f4f4f2",
   glass: "#d5e4d2",
   frame: "#3c3834",
-  fabric: "#d7d1c6",
+  fabric: "#b7a48c",
   plant: "#7e9a68",
   pot: "#b08968",
 };
@@ -105,6 +105,8 @@ type Face = {
   normal: V3;
   /** Left out of the roof-off framing so the ground does not shrink the house. */
   fit?: boolean;
+  /** Wall around a room. The roof-off view keeps these low so the inside stays visible. */
+  cutaway?: boolean;
 };
 
 export type WalkCamera = { x: number; y: number; yaw: number; pitch: number };
@@ -129,21 +131,26 @@ function shade(hex: string, factor: number): string {
   return `#${[channel(0), channel(2), channel(4)].map((part) => part.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function addFace(faces: Face[], points: V3[], color: string, normal: V3, fit = true) {
-  faces.push({ points, color, normal, fit });
+function addFace(faces: Face[], points: V3[], color: string, normal: V3, fit = true, cutaway = false) {
+  faces.push({ points, color, normal, fit, cutaway });
 }
 
-function addBox(faces: Face[], box: { x: number; y: number; z: number; w: number; d: number; h: number; color: string }, fit = true) {
+function addBox(
+  faces: Face[],
+  box: { x: number; y: number; z: number; w: number; d: number; h: number; color: string },
+  fit = true,
+  cutaway = false,
+) {
   const { x, y, z, w, d, h, color } = box;
   if (w <= 0 || d <= 0 || h <= 0) return;
   const x2 = x + w;
   const y2 = y + d;
   const z2 = z + h;
-  addFace(faces, [{ x, y, z: z2 }, { x: x2, y, z: z2 }, { x: x2, y: y2, z: z2 }, { x, y: y2, z: z2 }], shade(color, 1.04), { x: 0, y: 0, z: 1 }, fit);
-  addFace(faces, [{ x, y, z }, { x: x2, y, z }, { x: x2, y, z: z2 }, { x, y, z: z2 }], shade(color, 0.8), { x: 0, y: -1, z: 0 }, fit);
-  addFace(faces, [{ x, y: y2, z }, { x, y: y2, z: z2 }, { x: x2, y: y2, z: z2 }, { x: x2, y: y2, z }], shade(color, 0.68), { x: 0, y: 1, z: 0 }, fit);
-  addFace(faces, [{ x, y, z }, { x, y, z: z2 }, { x, y: y2, z: z2 }, { x, y: y2, z }], shade(color, 0.74), { x: -1, y: 0, z: 0 }, fit);
-  addFace(faces, [{ x: x2, y, z }, { x: x2, y: y2, z }, { x: x2, y: y2, z: z2 }, { x: x2, y, z: z2 }], shade(color, 0.62), { x: 1, y: 0, z: 0 }, fit);
+  addFace(faces, [{ x, y, z: z2 }, { x: x2, y, z: z2 }, { x: x2, y: y2, z: z2 }, { x, y: y2, z: z2 }], shade(color, 1.04), { x: 0, y: 0, z: 1 }, fit, cutaway);
+  addFace(faces, [{ x, y, z }, { x: x2, y, z }, { x: x2, y, z: z2 }, { x, y, z: z2 }], shade(color, 0.86), { x: 0, y: -1, z: 0 }, fit, cutaway);
+  addFace(faces, [{ x, y: y2, z }, { x, y: y2, z: z2 }, { x: x2, y: y2, z: z2 }, { x: x2, y: y2, z }], shade(color, 0.78), { x: 0, y: 1, z: 0 }, fit, cutaway);
+  addFace(faces, [{ x, y, z }, { x, y, z: z2 }, { x, y: y2, z: z2 }, { x, y: y2, z }], shade(color, 0.82), { x: -1, y: 0, z: 0 }, fit, cutaway);
+  addFace(faces, [{ x: x2, y, z }, { x: x2, y: y2, z }, { x: x2, y: y2, z: z2 }, { x: x2, y, z: z2 }], shade(color, 0.74), { x: 1, y: 0, z: 0 }, fit, cutaway);
 }
 
 function addFloor(faces: Face[], room: { x: number; y: number; w: number; d: number }, finish: Finish, kind: RoomKind) {
@@ -155,7 +162,8 @@ function addFloor(faces: Face[], room: { x: number; y: number; w: number; d: num
     return;
   }
   if (wood) {
-    const plank = 0.28;
+    const tone = finish.floor === NOW_FINISH.floor ? "#c9a36b" : finish.floor;
+    const plank = 0.34;
     for (let y = room.y + 0.04; y < room.y + room.d - 0.04; y += plank) {
       const alt = Math.round((y - room.y) / plank) % 2 === 0;
       addFace(
@@ -166,7 +174,7 @@ function addFloor(faces: Face[], room: { x: number; y: number; w: number; d: num
           { x: room.x + room.w - 0.04, y: Math.min(y + plank - 0.03, room.y + room.d - 0.04), z: 0.045 },
           { x: room.x + 0.04, y: Math.min(y + plank - 0.03, room.y + room.d - 0.04), z: 0.045 },
         ],
-        alt ? finish.floor : shade(finish.floor, 0.94),
+        alt ? tone : shade(tone, 0.92),
         { x: 0, y: 0, z: 1 },
       );
     }
@@ -216,22 +224,22 @@ function addWalls(faces: Face[], room: RoomVisual, openings: { s: Opening[]; n: 
   for (const run of wallRuns(w, openings.s)) {
     const z = run.open ? h - 0.42 : 0;
     const height = run.open ? 0.42 : h;
-    addBox(faces, { x: x + run.from, y, z, w: run.to - run.from, d: THICK, h: height, color });
+    addBox(faces, { x: x + run.from, y, z, w: run.to - run.from, d: THICK, h: height, color }, true, true);
   }
   for (const run of wallRuns(w, openings.n)) {
     const z = run.open ? h - 0.42 : 0;
     const height = run.open ? 0.42 : h;
-    addBox(faces, { x: x + run.from, y: y + d - THICK, z, w: run.to - run.from, d: THICK, h: height, color });
+    addBox(faces, { x: x + run.from, y: y + d - THICK, z, w: run.to - run.from, d: THICK, h: height, color }, true, true);
   }
   for (const run of wallRuns(d, openings.w)) {
     const z = run.open ? h - 0.42 : 0;
     const height = run.open ? 0.42 : h;
-    addBox(faces, { x, y: y + run.from, z, w: THICK, d: run.to - run.from, h: height, color });
+    addBox(faces, { x, y: y + run.from, z, w: THICK, d: run.to - run.from, h: height, color }, true, true);
   }
   for (const run of wallRuns(d, openings.e)) {
     const z = run.open ? h - 0.42 : 0;
     const height = run.open ? 0.42 : h;
-    addBox(faces, { x: x + w - THICK, y: y + run.from, z, w: THICK, d: run.to - run.from, h: height, color });
+    addBox(faces, { x: x + w - THICK, y: y + run.from, z, w: THICK, d: run.to - run.from, h: height, color }, true, true);
   }
 }
 
@@ -255,57 +263,81 @@ function windowOn(faces: Face[], x: number, y: number, z: number, w: number, h: 
 
 function furnish(faces: Face[], room: RoomVisual, finish: Finish) {
   const { x, y, w, d, kind } = room;
+  const far = y + d;
   if (kind === "kitchen") {
-    const run = Math.max(1.4, w - 1.35);
-    addBox(faces, { x: x + 0.2, y: y + d - 0.7, z: 0, w: run, d: 0.58, h: 0.9, color: finish.cabinet });
-    addBox(faces, { x: x + 0.2, y: y + d - 0.72, z: 0.9, w: run, d: 0.62, h: 0.05, color: finish.cabinetTop });
-    addBox(faces, { x: x + 0.15, y: y + d - 2.1, z: 0, w: 0.58, d: 1.35, h: 0.9, color: finish.cabinet });
-    addBox(faces, { x: x + 0.15, y: y + d - 2.1, z: 0.9, w: 0.6, d: 1.4, h: 0.05, color: finish.cabinetTop });
-    addBox(faces, { x: x + run * 0.42, y: y + d - 0.62, z: 0.25, w: 0.48, d: 0.06, h: 0.4, color: "#2a2a2a" });
-    addBox(faces, { x: x + w - 1.05, y: y + d - 1.5, z: 0, w: 0.72, d: 0.68, h: 1.7, color: finish.metal });
-    windowOn(faces, x + w * 0.22, y + d - 0.12, 1.15, Math.min(1.7, w * 0.42), 0.95, "x", finish);
-    addBox(faces, { x: x + run * 0.62, y: y + d - 0.85, z: 0.95, w: 0.18, d: 0.18, h: 0.12, color: finish.pot });
-    addBox(faces, { x: x + run * 0.6, y: y + d - 0.88, z: 1.05, w: 0.22, d: 0.22, h: 0.24, color: finish.plant });
+    const run = Math.max(1.6, w - 1.15);
+    addBox(faces, { x: x + 0.15, y: far - 0.62, z: 0, w: run, d: 0.55, h: 0.9, color: finish.cabinet });
+    addBox(faces, { x: x + 0.12, y: far - 0.66, z: 0.9, w: run + 0.06, d: 0.6, h: 0.05, color: finish.cabinetTop });
+    addBox(faces, { x: x + 0.15, y: far - 1.85, z: 0, w: 0.55, d: 1.2, h: 0.9, color: finish.cabinet });
+    addBox(faces, { x: x + 0.12, y: far - 1.88, z: 0.9, w: 0.6, d: 1.25, h: 0.05, color: finish.cabinetTop });
+    const winW = Math.min(1.55, run * 0.46);
+    const winX = x + 0.4;
+    const upperH = 0.55;
+    const upperZ = 1.42;
+    if (winX - (x + 0.18) > 0.25) {
+      addBox(faces, { x: x + 0.18, y: far - 0.38, z: upperZ, w: winX - x - 0.24, d: 0.32, h: upperH, color: finish.cabinet });
+    }
+    const right = x + 0.18 + run - (winX + winW + 0.08);
+    if (right > 0.25) {
+      addBox(faces, { x: winX + winW + 0.08, y: far - 0.38, z: upperZ, w: right, d: 0.32, h: upperH, color: finish.cabinet });
+    }
+    addBox(faces, { x: x + 0.2, y: far - 1.55, z: upperZ, w: 0.32, d: 0.85, h: upperH, color: finish.cabinet });
+    windowOn(faces, winX, far - 0.1, 1.18, winW, 0.92, "x", finish);
+    addBox(faces, { x: x + run * 0.38, y: far - 0.58, z: 0.22, w: 0.52, d: 0.06, h: 0.42, color: "#242424" });
+    addBox(faces, { x: x + w - 1.2, y: far - 1.55, z: 0, w: 0.78, d: 0.7, h: 1.78, color: finish.metal });
+    addBox(faces, { x: winX + winW * 0.55, y: far - 0.78, z: 0.95, w: 0.16, d: 0.16, h: 0.1, color: finish.pot });
+    addBox(faces, { x: winX + winW * 0.52, y: far - 0.82, z: 1.04, w: 0.22, d: 0.22, h: 0.26, color: finish.plant });
+    const px = x + w * 0.42;
+    const py = far - 1.35;
+    addBox(faces, { x: px, y: py, z: 2.15, w: 0.06, d: 0.06, h: 0.32, color: "#2a2a2a" });
+    addBox(faces, { x: px - 0.12, y: py - 0.12, z: 2.02, w: 0.28, d: 0.28, h: 0.12, color: "#2a2a2a" });
     return;
   }
   if (kind === "bed") {
-    addBox(faces, { x: x + 0.35, y: y + d - 2.15, z: 0, w: Math.min(1.6, w - 0.7), d: 2, h: 0.4, color: finish.fabric });
-    addBox(faces, { x: x + 0.4, y: y + d - 2.05, z: 0.4, w: Math.min(1.5, w - 0.8), d: 1.85, h: 0.18, color: "#f7f4ef" });
-    addBox(faces, { x: x + 0.5, y: y + d - 0.7, z: 0.55, w: Math.min(1.3, w - 1), d: 0.28, h: 0.16, color: "#f3f0ea" });
-    addBox(faces, { x: x + 0.3, y: y + d - 0.48, z: 0.4, w: Math.min(1.7, w - 0.6), d: 0.12, h: 0.45, color: shade(finish.cabinet, 1.1) });
-    windowOn(faces, x + 0.2, y + d - 0.16, 1.2, Math.min(1.2, w * 0.4), 0.9, "x", finish);
+    const bedW = Math.min(1.7, w - 0.55);
+    const bedD = Math.min(2.15, d - 0.7);
+    const bx = x + (w - bedW) / 2;
+    const by = y + d - bedD - 0.35;
+    addBox(faces, { x: bx, y: by, z: 0, w: bedW, d: bedD, h: 0.38, color: "#f7f4ee" });
+    addBox(faces, { x: bx + 0.08, y: by + bedD - 0.42, z: 0.38, w: bedW - 0.16, d: 0.32, h: 0.14, color: "#fffaf4" });
+    addBox(faces, { x: bx - 0.04, y: by + bedD - 0.12, z: 0.28, w: bedW + 0.08, d: 0.12, h: 0.55, color: shade(finish.cabinet, 1.05) });
+    windowOn(faces, x + 0.25, far - 0.12, 1.25, Math.min(1.15, w * 0.4), 0.85, "x", finish);
     return;
   }
   if (kind === "bath") {
-    addBox(faces, { x: x + 0.2, y: y + d - 0.7, z: 0, w: Math.min(1.3, w - 0.5), d: 0.5, h: 0.82, color: finish.cabinet });
-    addBox(faces, { x: x + 0.2, y: y + d - 0.7, z: 0.82, w: Math.min(1.3, w - 0.5), d: 0.52, h: 0.05, color: finish.metal });
-    addBox(faces, { x: x + w - 0.95, y: y + 0.25, z: 0, w: 0.7, d: Math.min(1.5, d - 0.5), h: 0.55, color: finish.metal });
-    windowOn(faces, x + 0.3, y + d - 0.14, 1.45, Math.min(0.8, w * 0.35), 0.6, "x", finish);
+    const vanityW = Math.min(1.35, w - 0.45);
+    addBox(faces, { x: x + 0.18, y: far - 0.55, z: 0, w: vanityW, d: 0.48, h: 0.8, color: finish.metal });
+    addBox(faces, { x: x + 0.18, y: far - 0.58, z: 0.8, w: vanityW, d: 0.5, h: 0.05, color: "#f4f7f5" });
+    addBox(faces, { x: x + 0.45, y: far - 0.42, z: 0.85, w: 0.42, d: 0.32, h: 0.12, color: "#f7f4ef" });
+    addBox(faces, { x: x + w - 0.85, y: y + 0.2, z: 0, w: 0.62, d: Math.min(1.45, d - 0.7), h: 0.48, color: "#f7f4ef" });
+    windowOn(faces, x + 0.35, far - 0.1, 1.5, Math.min(0.7, w * 0.3), 0.55, "x", finish);
     return;
   }
   if (kind === "living") {
-    addBox(faces, { x: x + 0.4, y: y + 0.35, z: 0, w: Math.min(2.2, w - 0.8), d: 0.85, h: 0.45, color: finish.fabric });
-    addBox(faces, { x: x + 0.4, y: y + 0.35, z: 0.45, w: Math.min(2.2, w - 0.8), d: 0.2, h: 0.4, color: shade(finish.fabric, 0.85) });
-    addBox(faces, { x: x + w * 0.35, y: y + 1.45, z: 0, w: 0.9, d: 0.55, h: 0.32, color: shade(finish.cabinet, 1.15) });
-    windowOn(faces, x + w - 0.16, y + d * 0.35, 0.9, Math.min(1.4, d * 0.4), 1.15, "y", finish);
+    const sofaW = Math.min(2.3, w - 0.7);
+    addBox(faces, { x: x + 0.35, y: far - 1.15, z: 0, w: sofaW, d: 0.85, h: 0.42, color: finish.fabric });
+    addBox(faces, { x: x + 0.35, y: far - 0.48, z: 0.42, w: sofaW, d: 0.2, h: 0.38, color: shade(finish.fabric, 0.86) });
+    addBox(faces, { x: x + 0.55, y: far - 1.85, z: 0, w: Math.min(1.05, sofaW - 0.4), d: 0.55, h: 0.28, color: shade(finish.cabinet, 1.2) });
+    windowOn(faces, x + w - 0.12, y + d * 0.28, 0.85, Math.min(1.5, d * 0.4), 1.2, "y", finish);
     return;
   }
   if (kind === "dining") {
-    addBox(faces, { x: x + w * 0.22, y: y + d * 0.28, z: 0, w: w * 0.56, d: d * 0.4, h: 0.74, color: shade(finish.cabinet, 1.2) });
-    addBox(faces, { x: x + w * 0.18, y: y + d * 0.22, z: 0, w: 0.4, d: 0.4, h: 0.46, color: finish.fabric });
-    addBox(faces, { x: x + w * 0.6, y: y + d * 0.62, z: 0, w: 0.4, d: 0.4, h: 0.46, color: finish.fabric });
-    windowOn(faces, x + w - 0.14, y + 0.4, 1.05, Math.min(1.1, d * 0.35), 1, "y", finish);
+    addBox(faces, { x: x + w * 0.2, y: y + d * 0.28, z: 0.7, w: w * 0.6, d: d * 0.38, h: 0.06, color: shade(finish.cabinet, 1.25) });
+    addBox(faces, { x: x + w * 0.42, y: y + d * 0.42, z: 0, w: 0.16, d: 0.16, h: 0.7, color: shade(finish.cabinet, 1.05) });
+    addBox(faces, { x: x + w * 0.18, y: y + d * 0.22, z: 0, w: 0.38, d: 0.38, h: 0.46, color: finish.fabric });
+    addBox(faces, { x: x + w * 0.55, y: y + d * 0.62, z: 0, w: 0.38, d: 0.38, h: 0.46, color: finish.fabric });
+    windowOn(faces, x + w - 0.12, y + 0.35, 1.05, Math.min(1.15, d * 0.36), 1.05, "y", finish);
     return;
   }
   if (kind === "sun") {
-    addBox(faces, { x: x + 0.35, y: y + 0.4, z: 0, w: 0.7, d: 0.7, h: 0.42, color: finish.fabric });
-    addBox(faces, { x: x + w - 0.7, y: y + d - 0.8, z: 0, w: 0.28, d: 0.28, h: 0.22, color: finish.pot });
-    addBox(faces, { x: x + w - 0.76, y: y + d - 0.86, z: 0.2, w: 0.4, d: 0.4, h: 0.4, color: finish.plant });
-    windowOn(faces, x + w - 0.14, y + 0.35, 0.7, Math.min(1.8, d * 0.55), 1.4, "y", finish);
+    addBox(faces, { x: x + 0.3, y: y + 0.35, z: 0, w: Math.min(1.1, w - 0.6), d: 0.55, h: 0.4, color: finish.fabric });
+    addBox(faces, { x: x + w - 0.7, y: far - 0.75, z: 0, w: 0.28, d: 0.28, h: 0.2, color: finish.pot });
+    addBox(faces, { x: x + w - 0.78, y: far - 0.84, z: 0.18, w: 0.42, d: 0.42, h: 0.42, color: finish.plant });
+    windowOn(faces, x + w - 0.1, y + 0.3, 0.55, Math.min(1.8, d * 0.55), 1.55, "y", finish);
     return;
   }
   if (kind === "yard") return;
-  addBox(faces, { x: x + w * 0.3, y: y + d * 0.35, z: 0, w: Math.min(1.2, w * 0.4), d: Math.min(0.7, d * 0.3), h: 0.45, color: finish.fabric });
+  addBox(faces, { x: x + w * 0.28, y: y + d * 0.32, z: 0, w: Math.min(1.2, w * 0.45), d: Math.min(0.7, d * 0.3), h: 0.42, color: finish.fabric });
 }
 
 function overlaps(a0: number, a1: number, b0: number, b1: number): number {
@@ -410,8 +442,9 @@ export function buildScene(rooms: RoomVisual[], mode: WalkMode, dots: boolean): 
     const minY = Math.min(...rooms.map((room) => room.y)) - 1.1;
     const maxX = Math.max(...rooms.map((room) => room.x + room.w)) + 0.9;
     const maxY = Math.max(...rooms.map((room) => room.y + room.d)) + 0.7;
-    addBox(faces, { x: minX, y: minY, z: -0.06, w: maxX - minX, d: maxY - minY, h: 0.06, color: "#d5e2c8" }, false);
-    addBox(faces, { x: minX + 0.4, y: minY + 0.15, z: 0.005, w: 1.1, d: 1.3, h: 0.02, color: "#e6dece" }, false);
+    addBox(faces, { x: minX, y: minY, z: -0.08, w: maxX - minX, d: maxY - minY, h: 0.08, color: "#c5d4ae" }, false);
+    addBox(faces, { x: minX + 0.35, y: minY + 0.12, z: 0.005, w: 1.15, d: 1.35, h: 0.02, color: "#e4dcc8" }, false);
+    addBox(faces, { x: maxX - 0.7, y: maxY - 0.85, z: 0, w: 0.45, d: 0.45, h: 0.35, color: "#7f9a62" }, false);
   }
   const doors = doorways(rooms);
   for (const room of rooms) {
@@ -459,17 +492,18 @@ export function canStand(occ: Occ, x: number, y: number): boolean {
 }
 
 export function cameraIn(room: RoomVisual): WalkCamera {
+  const inset = Math.min(Math.max(0.8, room.d * 0.22), room.d * 0.34);
   return {
-    x: room.x + room.w * 0.46,
-    y: room.y + Math.min(0.7, room.d * 0.2),
+    x: room.x + room.w * 0.48,
+    y: room.y + inset,
     yaw: 0,
-    pitch: -0.28,
+    pitch: 0.22,
   };
 }
 
 export function stepWalk(camera: WalkCamera, occ: Occ, moveX: number, moveY: number, yawDelta: number, pitchDelta: number, dt: number): WalkCamera {
   const yaw = camera.yaw + yawDelta;
-  const pitch = Math.max(-0.7, Math.min(0.55, camera.pitch + pitchDelta));
+  const pitch = Math.max(-0.35, Math.min(0.72, camera.pitch + pitchDelta));
   const speed = 1.85 * dt;
   const fx = Math.sin(yaw);
   const fy = Math.cos(yaw);
@@ -493,9 +527,16 @@ const SIN = Math.sin(Math.PI / 6);
 function isoPoint(point: V3): { x: number; y: number; depth: number } {
   return {
     x: (point.x - point.y) * COS,
-    y: -(point.x + point.y) * SIN * 0.78 - point.z * 1.35,
+    y: -(point.x + point.y) * SIN * 0.58 - point.z * 0.92,
     depth: point.x + point.y,
   };
+}
+
+const CUTAWAY_Z = 1.05;
+
+function cutawayPoint(point: V3, cutaway: boolean): V3 {
+  if (!cutaway || point.z <= CUTAWAY_Z) return point;
+  return { x: point.x, y: point.y, z: CUTAWAY_Z };
 }
 
 function visibleFromAbove(normal: V3): boolean {
@@ -534,7 +575,7 @@ export function drawHouse(canvas: HTMLCanvasElement, scene: HouseScene, dots: bo
   const projected = scene.faces
     .filter((face) => visibleFromAbove(face.normal))
     .map((face) => {
-      const points = face.points.map(isoPoint);
+      const points = face.points.map((point) => isoPoint(cutawayPoint(point, Boolean(face.cutaway))));
       const depth = points.reduce((sum, point) => sum + point.depth, 0) / points.length;
       return { points, depth, color: face.color, fit: face.fit !== false };
     });
@@ -561,7 +602,10 @@ export function drawHouse(canvas: HTMLCanvasElement, scene: HouseScene, dots: bo
   const ox = (width - spanX * scale) / 2 - minX * scale;
   const oy = padTop + (height - padTop - padBottom - spanY * scale) / 2 - minY * scale;
   const screen = (point: { x: number; y: number }) => ({ x: ox + point.x * scale, y: oy + point.y * scale });
-  projected.sort((a, b) => b.depth - a.depth);
+  projected.sort((a, b) => {
+    if (a.fit !== b.fit) return a.fit ? 1 : -1;
+    return b.depth - a.depth;
+  });
   for (const face of projected) fillPoly(context, face.points.map(screen), face.color);
   const hits: IsoHit[] = [];
   for (const room of scene.rooms) {
@@ -574,19 +618,43 @@ export function drawHouse(canvas: HTMLCanvasElement, scene: HouseScene, dots: bo
     ].map((point) => screen(isoPoint(point)));
     hits.push({ roomId: room.id, points: floor });
   }
-  context.font = "700 13px Inter, Segoe UI, sans-serif";
+  context.font = "700 12px Inter, Segoe UI, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
-  const taken: { x: number; y: number }[] = [];
-  for (const label of scene.labels) {
-    let at = screen(isoPoint({ x: label.x, y: label.y, z: label.z }));
-    for (const other of taken) {
-      if (Math.hypot(at.x - other.x, at.y - other.y) < 34) at = { x: at.x, y: at.y + 30 };
-    }
-    taken.push(at);
+  const placed = scene.labels.map((label) => {
+    const at = screen(isoPoint({ x: label.x, y: label.y, z: 0.35 }));
     const textWidth = context.measureText(label.text).width;
-    const pillW = textWidth + (label.dot && dots ? 28 : 18);
-    const pillH = 26;
+    const pillW = textWidth + (label.dot && dots ? 26 : 16);
+    return { label, x: at.x, y: at.y - 8, w: pillW, h: 24 };
+  });
+  for (let pass = 0; pass < 24; pass += 1) {
+    for (let i = 0; i < placed.length; i += 1) {
+      for (let j = i + 1; j < placed.length; j += 1) {
+        const a = placed[i];
+        const b = placed[j];
+        if (!a || !b) continue;
+        const overlapX = (a.w + b.w) / 2 + 6 - Math.abs(a.x - b.x);
+        const overlapY = (a.h + b.h) / 2 + 4 - Math.abs(a.y - b.y);
+        if (overlapX <= 0 || overlapY <= 0) continue;
+        if (overlapX < overlapY) {
+          const push = overlapX / 2 + 1;
+          const sign = a.x < b.x ? -1 : 1;
+          a.x += sign * push;
+          b.x -= sign * push;
+        } else {
+          const push = overlapY / 2 + 1;
+          const sign = a.y < b.y ? -1 : 1;
+          a.y += sign * push;
+          b.y -= sign * push;
+        }
+      }
+    }
+  }
+  for (const item of placed) {
+    const { label } = item;
+    const at = { x: item.x, y: item.y };
+    const pillW = item.w;
+    const pillH = item.h;
     const left = at.x - pillW / 2;
     const top = at.y - pillH / 2;
     context.fillStyle = "rgba(22, 26, 24, 0.92)";
@@ -654,7 +722,24 @@ function packColor(hex: string): number {
   return (255 << 24) | (blue << 16) | (green << 8) | red;
 }
 
+function faceInRoom(face: { points: V3[] }, room: RoomVisual): boolean {
+  let x = 0;
+  let y = 0;
+  for (const point of face.points) {
+    x += point.x;
+    y += point.y;
+  }
+  x /= face.points.length;
+  y /= face.points.length;
+  const pad = 0.08;
+  return x >= room.x - pad && x <= room.x + room.w + pad && y >= room.y - pad && y <= room.y + room.d + pad;
+}
+
 export function drawInside(canvas: HTMLCanvasElement, scene: HouseScene, camera: WalkCamera, ceiling: string) {
+  const here =
+    scene.rooms.find(
+      (room) => camera.x >= room.x && camera.x <= room.x + room.w && camera.y >= room.y && camera.y <= room.y + room.d,
+    ) ?? scene.rooms[0];
   const context = canvas.getContext("2d");
   if (!context) return;
   const width = canvas.width;
@@ -664,11 +749,15 @@ export function drawInside(canvas: HTMLCanvasElement, scene: HouseScene, camera:
   const sky = packColor(ceiling);
   pixels.fill(sky);
   depth.fill(1e9);
-  const focal = height * 0.72;
-  const horizon = height * 0.42;
+  const focal = height * 0.4;
+  const horizon = height * 0.46;
   for (const face of scene.faces) {
+    if (here && !faceInRoom(face, here)) continue;
     if (face.normal.z < -0.5 && face.points[0] && face.points[0].z < 0) continue;
-    const clipped = clipNear(face.points.map((point) => toCamera(point, camera)));
+    const space = face.points.map((point) => toCamera(point, camera));
+    const nearWall = Math.abs(face.normal.z) < 0.2 && space.some((point) => point.y < 1.1);
+    if (nearWall) continue;
+    const clipped = clipNear(space);
     if (clipped.length < 3) continue;
     const points = clipped.map((point) => ({
       x: width / 2 + (point.x / point.y) * focal,

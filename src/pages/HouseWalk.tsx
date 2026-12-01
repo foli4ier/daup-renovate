@@ -338,7 +338,7 @@ export default function HouseWalk() {
     const origin = drag.current;
     if (!origin || origin.id !== event.pointerId || !roomRef.current) return;
     lookRef.current.yaw -= (event.clientX - origin.x) * 0.005;
-    lookRef.current.pitch -= (event.clientY - origin.y) * 0.004;
+    lookRef.current.pitch += (event.clientY - origin.y) * 0.004;
     origin.x = event.clientX;
     origin.y = event.clientY;
   }
