@@ -1915,6 +1915,7 @@ input.phase-rename {
   background: rgba(22, 26, 24, 0.78);
   color: #f3efe7;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .walk-caption {
@@ -1938,14 +1939,31 @@ input.phase-rename {
   bottom: max(16px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: stretch;
+  gap: 14px;
 }
 
 .walk-segments {
   width: 100%;
   grid-template-columns: 1fr 1fr;
   margin: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.house-walk .segment {
+  background: #242926;
+  color: #f3efe7;
+  border-color: rgba(255, 255, 255, 0.22);
+  opacity: 1;
+  font-size: 16px;
+}
+
+.house-walk .segment[aria-selected="true"] {
+  background: #6fae92;
+  color: #10211a;
+  border-color: #6fae92;
+  opacity: 1;
 }
 
 .walk-hint {
@@ -1960,13 +1978,15 @@ input.phase-rename {
 }
 
 .walk-stick {
-  width: 88px;
-  height: 88px;
+  width: 84px;
+  height: 84px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(22, 26, 24, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   position: relative;
+  align-self: flex-start;
   touch-action: none;
+  z-index: 1;
 }
 
 .walk-stick span {

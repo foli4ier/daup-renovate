@@ -47,6 +47,8 @@ describe("reading a floor plan", () => {
       reading.rooms.map((room) => room.name),
       ["Kitchen"],
     );
+    assert.equal(reading.rooms[0]?.x, 0);
+    assert.equal(reading.rooms[0]?.y, 0);
   });
 
   it("fails closed when the reply has no rooms", () => {

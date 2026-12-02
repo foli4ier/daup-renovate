@@ -86,7 +86,7 @@ function upperFloor(value: unknown): boolean {
 }
 
 function metresOrPack(value: number | undefined): number | undefined {
-  if (value === undefined || !Number.isFinite(value) || value <= 0) return undefined;
+  if (value === undefined || !Number.isFinite(value) || value < 0) return undefined;
   if (value > 40) return undefined;
   return value;
 }

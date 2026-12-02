@@ -57,15 +57,15 @@ export function afterFinish(style: StyleId | undefined, sampled?: Partial<Pick<F
   const next: Finish = { ...NOW_FINISH };
   if (style === "modern" || style === "from-after" || style === "custom" || style === undefined) {
     next.cabinet = "#7eb8a4";
-    next.floor = "#e7d3a6";
-    next.grout = "#d2bc8e";
-    next.fabric = "#8fbfa8";
-    next.wall = "#f7f4ee";
+    next.floor = "#e4c98a";
+    next.grout = "#d2b57a";
+    next.fabric = "#5f9a84";
+    next.wall = "#dce8e1";
   } else if (style === "budget-refresh") {
-    next.wall = "#f4f7f2";
+    next.wall = "#e7efe6";
     next.cabinet = "#8d6a56";
-    next.floor = "#ece7de";
-    next.fabric = "#c5d5c8";
+    next.floor = "#e7dcc8";
+    next.fabric = "#8faf98";
   } else {
     next.wall = "#f6f1e6";
     next.cabinet = "#7a5340";
@@ -155,8 +155,9 @@ function addBox(
 
 function addFloor(faces: Face[], room: { x: number; y: number; w: number; d: number }, finish: Finish, kind: RoomKind) {
   addBox(faces, { x: room.x, y: room.y, z: 0, w: room.w, d: room.d, h: 0.02, color: finish.grout });
-  const wood = kind === "living" || kind === "dining" || kind === "sun" || (kind === "kitchen" && finish.floor !== NOW_FINISH.floor);
-  const carpet = kind === "bed";
+  const changed = finish.floor !== NOW_FINISH.floor;
+  const wood = kind === "dining" || kind === "sun" || (kind === "kitchen" && changed) || (kind === "living" && changed);
+  const carpet = kind === "bed" || (kind === "living" && !changed);
   if (kind === "yard") {
     addBox(faces, { x: room.x, y: room.y, z: 0.02, w: room.w, d: room.d, h: 0.02, color: "#c5d4b0" });
     return;
@@ -193,7 +194,7 @@ function addFloor(faces: Face[], room: { x: number; y: number; w: number; d: num
           { x: x + w, y: y + d, z: 0.04 },
           { x, y: y + d, z: 0.04 },
         ],
-        carpet ? finish.fabric : finish.floor,
+        kind === "living" ? "#c8c2b6" : kind === "bed" ? "#d4cdc2" : finish.floor,
         { x: 0, y: 0, z: 1 },
       );
     }
@@ -218,29 +219,78 @@ function wallRuns(length: number, openings: Opening[]): { from: number; to: numb
   return runs;
 }
 
+function pieces(from: number, to: number): [number, number][] {
+  const out: [number, number][] = [];
+  const step = 0.9;
+  for (let start = from; start < to - 0.05; start += step) out.push([start, Math.min(to, start + step)]);
+  if (!out.length && to > from) out.push([from, to]);
+  return out;
+}
+
 function addWalls(faces: Face[], room: RoomVisual, openings: { s: Opening[]; n: Opening[]; w: Opening[]; e: Opening[] }, color: string) {
   const { x, y, w, d } = room;
   const h = room.kind === "yard" ? 0.45 : WALL_H;
   for (const run of wallRuns(w, openings.s)) {
     const z = run.open ? h - 0.42 : 0;
     const height = run.open ? 0.42 : h;
-    addBox(faces, { x: x + run.from, y, z, w: run.to - run.from, d: THICK, h: height, color }, true, true);
+    for (const [a, b] of pieces(run.from, run.to)) {
+      addBox(faces, { x: x + a, y, z, w: b - a, d: THICK, h: height, color }, true, true);
+    }
   }
   for (const run of wallRuns(w, openings.n)) {
     const z = run.open ? h - 0.42 : 0;
     const height = run.open ? 0.42 : h;
-    addBox(faces, { x: x + run.from, y: y + d - THICK, z, w: run.to - run.from, d: THICK, h: height, color }, true, true);
+    for (const [a, b] of pieces(run.from, run.to)) {
+      addBox(faces, { x: x + a, y: y + d - THICK, z, w: b - a, d: THICK, h: height, color }, true, true);
+    }
   }
   for (const run of wallRuns(d, openings.w)) {
     const z = run.open ? h - 0.42 : 0;
     const height = run.open ? 0.42 : h;
-    addBox(faces, { x, y: y + run.from, z, w: THICK, d: run.to - run.from, h: height, color }, true, true);
+    for (const [a, b] of pieces(run.from, run.to)) {
+      addBox(faces, { x, y: y + a, z, w: THICK, d: b - a, h: height, color }, true, true);
+    }
   }
   for (const run of wallRuns(d, openings.e)) {
     const z = run.open ? h - 0.42 : 0;
     const height = run.open ? 0.42 : h;
-    addBox(faces, { x: x + w - THICK, y: y + run.from, z, w: THICK, d: run.to - run.from, h: height, color }, true, true);
+    for (const [a, b] of pieces(run.from, run.to)) {
+      addBox(faces, { x: x + w - THICK, y: y + a, z, w: THICK, d: b - a, h: height, color }, true, true);
+    }
   }
+  if (room.kind !== "yard") {
+    const skirt = shade(color, 0.9);
+    addBox(faces, { x: x + 0.08, y: y + 0.08, z: 0, w: Math.max(0.2, w - 0.16), d: 0.04, h: 0.1, color: skirt });
+    addBox(faces, { x: x + 0.08, y: y + d - 0.12, z: 0, w: Math.max(0.2, w - 0.16), d: 0.04, h: 0.1, color: skirt });
+    addBox(faces, { x: x + 0.08, y: y + 0.08, z: 0, w: 0.04, d: Math.max(0.2, d - 0.16), h: 0.1, color: skirt });
+    addBox(faces, { x: x + w - 0.12, y: y + 0.08, z: 0, w: 0.04, d: Math.max(0.2, d - 0.16), h: 0.1, color: skirt });
+  }
+}
+
+function shadow(faces: Face[], x: number, y: number, w: number, d: number) {
+  addFace(
+    faces,
+    [
+      { x: x - 0.04, y: y - 0.02, z: 0.05 },
+      { x: x + w + 0.08, y: y - 0.02, z: 0.05 },
+      { x: x + w + 0.12, y: y + d + 0.1, z: 0.05 },
+      { x: x - 0.02, y: y + d + 0.1, z: 0.05 },
+    ],
+    "#b7a898",
+    { x: 0, y: 0, z: 1 },
+  );
+}
+
+function legs(faces: Face[], x: number, y: number, w: number, d: number, h: number, color: string) {
+  const t = 0.05;
+  const inset = Math.min(0.08, w / 5, d / 5);
+  const spots: [number, number][] = [
+    [x + inset, y + inset],
+    [x + w - inset - t, y + inset],
+    [x + inset, y + d - inset - t],
+    [x + w - inset - t, y + d - inset - t],
+  ];
+  for (const [lx, ly] of spots) addBox(faces, { x: lx, y: ly, z: 0, w: t, d: t, h, color });
 }
 
 function windowOn(faces: Face[], x: number, y: number, z: number, w: number, h: number, axis: "x" | "y", finish: Finish) {
@@ -265,10 +315,27 @@ function furnish(faces: Face[], room: RoomVisual, finish: Finish) {
   const { x, y, w, d, kind } = room;
   const far = y + d;
   if (kind === "kitchen") {
-    const run = Math.max(1.6, w - 1.15);
-    addBox(faces, { x: x + 0.15, y: far - 0.62, z: 0, w: run, d: 0.55, h: 0.9, color: finish.cabinet });
+    const run = Math.max(1.5, w - 1.9);
+    shadow(faces, x + 0.15, far - 0.62, run, 0.55);
+    addBox(faces, { x: x + 0.2, y: far - 0.56, z: 0, w: run - 0.1, d: 0.42, h: 0.1, color: shade(finish.cabinet, 0.72) });
+    addBox(faces, { x: x + 0.15, y: far - 0.62, z: 0.1, w: run, d: 0.55, h: 0.8, color: finish.cabinet });
+    const doors = Math.max(2, Math.round(run / 0.48));
+    const doorW = (run - 0.08) / doors;
+    for (let index = 0; index < doors; index += 1) {
+      addBox(faces, {
+        x: x + 0.19 + index * doorW,
+        y: far - 0.66,
+        z: 0.22,
+        w: doorW - 0.04,
+        d: 0.03,
+        h: 0.58,
+        color: shade(finish.cabinet, index % 2 === 0 ? 0.94 : 0.86),
+      });
+    }
     addBox(faces, { x: x + 0.12, y: far - 0.66, z: 0.9, w: run + 0.06, d: 0.6, h: 0.05, color: finish.cabinetTop });
-    addBox(faces, { x: x + 0.15, y: far - 1.85, z: 0, w: 0.55, d: 1.2, h: 0.9, color: finish.cabinet });
+    shadow(faces, x + 0.15, far - 1.85, 0.55, 1.2);
+    addBox(faces, { x: x + 0.2, y: far - 1.78, z: 0, w: 0.42, d: 1.05, h: 0.1, color: shade(finish.cabinet, 0.72) });
+    addBox(faces, { x: x + 0.15, y: far - 1.85, z: 0.1, w: 0.55, d: 1.2, h: 0.8, color: finish.cabinet });
     addBox(faces, { x: x + 0.12, y: far - 1.88, z: 0.9, w: 0.6, d: 1.25, h: 0.05, color: finish.cabinetTop });
     const winW = Math.min(1.55, run * 0.46);
     const winX = x + 0.4;
@@ -284,7 +351,11 @@ function furnish(faces: Face[], room: RoomVisual, finish: Finish) {
     addBox(faces, { x: x + 0.2, y: far - 1.55, z: upperZ, w: 0.32, d: 0.85, h: upperH, color: finish.cabinet });
     windowOn(faces, winX, far - 0.1, 1.18, winW, 0.92, "x", finish);
     addBox(faces, { x: x + run * 0.38, y: far - 0.58, z: 0.22, w: 0.52, d: 0.06, h: 0.42, color: "#242424" });
-    addBox(faces, { x: x + w - 1.2, y: far - 1.55, z: 0, w: 0.78, d: 0.7, h: 1.78, color: finish.metal });
+    const fridgeX = x + Math.max(run + 0.28, w - 1.55);
+    shadow(faces, fridgeX, far - 0.72, 0.7, 0.62);
+    addBox(faces, { x: fridgeX, y: far - 0.72, z: 0, w: 0.7, d: 0.62, h: 1.7, color: finish.metal });
+    addBox(faces, { x: fridgeX + 0.05, y: far - 0.76, z: 0.95, w: 0.6, d: 0.04, h: 0.62, color: shade(finish.metal, 0.9) });
+    addBox(faces, { x: fridgeX + 0.56, y: far - 0.78, z: 1.15, w: 0.04, d: 0.05, h: 0.26, color: "#cfcfcb" });
     addBox(faces, { x: winX + winW * 0.55, y: far - 0.78, z: 0.95, w: 0.16, d: 0.16, h: 0.1, color: finish.pot });
     addBox(faces, { x: winX + winW * 0.52, y: far - 0.82, z: 1.04, w: 0.22, d: 0.22, h: 0.26, color: finish.plant });
     const px = x + w * 0.42;
@@ -298,27 +369,71 @@ function furnish(faces: Face[], room: RoomVisual, finish: Finish) {
     const bedD = Math.min(2.15, d - 0.7);
     const bx = x + (w - bedW) / 2;
     const by = y + d - bedD - 0.35;
-    addBox(faces, { x: bx, y: by, z: 0, w: bedW, d: bedD, h: 0.38, color: "#f7f4ee" });
-    addBox(faces, { x: bx + 0.08, y: by + bedD - 0.42, z: 0.38, w: bedW - 0.16, d: 0.32, h: 0.14, color: "#fffaf4" });
-    addBox(faces, { x: bx - 0.04, y: by + bedD - 0.12, z: 0.28, w: bedW + 0.08, d: 0.12, h: 0.55, color: shade(finish.cabinet, 1.05) });
+    shadow(faces, bx, by, bedW, bedD);
+    legs(faces, bx, by, bedW, bedD, 0.16, "#6a5344");
+    addBox(faces, { x: bx, y: by, z: 0.16, w: bedW, d: bedD, h: 0.22, color: "#f4f1ea" });
+    addBox(faces, { x: bx + 0.06, y: by + 0.12, z: 0.36, w: bedW - 0.12, d: bedD - 0.5, h: 0.1, color: "#f7f4ee" });
+    addBox(faces, { x: bx + 0.12, y: by + bedD - 0.48, z: 0.46, w: 0.42, d: 0.28, h: 0.12, color: "#fffaf4" });
+    addBox(faces, { x: bx + bedW - 0.54, y: by + bedD - 0.48, z: 0.46, w: 0.42, d: 0.28, h: 0.12, color: "#fffaf4" });
+    addBox(faces, { x: bx - 0.04, y: by + bedD - 0.12, z: 0.16, w: bedW + 0.08, d: 0.1, h: 0.62, color: shade(finish.cabinet, 1.05) });
     windowOn(faces, x + 0.25, far - 0.12, 1.25, Math.min(1.15, w * 0.4), 0.85, "x", finish);
     return;
   }
   if (kind === "bath") {
-    const vanityW = Math.min(1.35, w - 0.45);
-    addBox(faces, { x: x + 0.18, y: far - 0.55, z: 0, w: vanityW, d: 0.48, h: 0.8, color: finish.metal });
-    addBox(faces, { x: x + 0.18, y: far - 0.58, z: 0.8, w: vanityW, d: 0.5, h: 0.05, color: "#f4f7f5" });
-    addBox(faces, { x: x + 0.45, y: far - 0.42, z: 0.85, w: 0.42, d: 0.32, h: 0.12, color: "#f7f4ef" });
-    addBox(faces, { x: x + w - 0.85, y: y + 0.2, z: 0, w: 0.62, d: Math.min(1.45, d - 0.7), h: 0.48, color: "#f7f4ef" });
-    windowOn(faces, x + 0.35, far - 0.1, 1.5, Math.min(0.7, w * 0.3), 0.55, "x", finish);
+    shadow(faces, x + 0.08, y + 0.16, 0.46, 0.62);
+    addBox(faces, { x: x + 0.08, y: y + 0.16, z: 0, w: 0.46, d: 0.62, h: 0.78, color: "#f7f5f1" });
+    addBox(faces, { x: x + 0.06, y: y + 0.14, z: 0.78, w: 0.5, d: 0.66, h: 0.04, color: "#f4f7f5" });
+    addBox(faces, { x: x + 0.16, y: y + 0.28, z: 0.82, w: 0.28, d: 0.36, h: 0.1, color: "#f7f4ef" });
+    addBox(faces, { x: x + 0.22, y: y + 0.4, z: 0.9, w: 0.08, d: 0.08, h: 0.12, color: "#c5c8c6" });
+    shadow(faces, x + 0.08, y + 0.9, 0.46, 0.55);
+    addBox(faces, { x: x + 0.1, y: y + 0.92, z: 0, w: 0.16, d: 0.36, h: 0.72, color: "#f7f4ef" });
+    addBox(faces, { x: x + 0.08, y: y + 1.05, z: 0, w: 0.42, d: 0.38, h: 0.38, color: "#f4f1ea" });
+    shadow(faces, x + 0.08, y + d - 0.78, 0.7, 0.62);
+    addBox(faces, { x: x + 0.08, y: y + d - 0.78, z: 0, w: 0.7, d: 0.62, h: 0.08, color: "#e4eeea" });
+    addBox(faces, { x: x + 0.08, y: y + d - 0.78, z: 0.08, w: 0.04, d: 0.62, h: 1.7, color: shade(finish.glass, 0.9) });
+    addBox(faces, { x: x + 0.16, y: y + d - 0.7, z: 1.15, w: 0.08, d: 0.08, h: 0.16, color: "#c5c8c6" });
+    windowOn(faces, x + 0.04, y + 0.22, 1.15, 0.55, 0.7, "y", finish);
     return;
   }
   if (kind === "living") {
-    const sofaW = Math.min(2.3, w - 0.7);
-    addBox(faces, { x: x + 0.35, y: far - 1.15, z: 0, w: sofaW, d: 0.85, h: 0.42, color: finish.fabric });
-    addBox(faces, { x: x + 0.35, y: far - 0.48, z: 0.42, w: sofaW, d: 0.2, h: 0.38, color: shade(finish.fabric, 0.86) });
-    addBox(faces, { x: x + 0.55, y: far - 1.85, z: 0, w: Math.min(1.05, sofaW - 0.4), d: 0.55, h: 0.28, color: shade(finish.cabinet, 1.2) });
-    windowOn(faces, x + w - 0.12, y + d * 0.28, 0.85, Math.min(1.5, d * 0.4), 1.2, "y", finish);
+    const cushion = mix(finish.fabric, "#ffffff", 0.35);
+    const sofaW = Math.min(2.05, Math.max(1.4, w - 1.5));
+    const sx = x + Math.max(0.35, (w - sofaW) / 2 - 0.15);
+    const sy = far - 1.2;
+    shadow(faces, sx, sy, sofaW, 0.78);
+    legs(faces, sx, sy, sofaW, 0.78, 0.12, "#5c4636");
+    addBox(faces, { x: sx, y: sy, z: 0.12, w: sofaW, d: 0.72, h: 0.28, color: finish.fabric });
+    addBox(faces, { x: sx, y: sy + 0.52, z: 0.36, w: sofaW, d: 0.18, h: 0.4, color: shade(finish.fabric, 0.9) });
+    addBox(faces, { x: sx, y: sy, z: 0.34, w: 0.1, d: 0.72, h: 0.2, color: shade(finish.fabric, 0.92) });
+    addBox(faces, { x: sx + sofaW - 0.1, y: sy, z: 0.34, w: 0.1, d: 0.72, h: 0.2, color: shade(finish.fabric, 0.92) });
+    const cushionW = (sofaW - 0.36) / 3;
+    for (let index = 0; index < 3; index += 1) {
+      addBox(faces, { x: sx + 0.12 + index * (cushionW + 0.04), y: sy + 0.16, z: 0.4, w: cushionW, d: 0.32, h: 0.14, color: cushion });
+    }
+    const tx = sx + sofaW * 0.18;
+    const ty = sy - 0.78;
+    shadow(faces, tx, ty, 0.95, 0.52);
+    legs(faces, tx, ty, 0.95, 0.52, 0.36, "#6b4a32");
+    addBox(faces, { x: tx - 0.02, y: ty - 0.02, z: 0.36, w: 0.99, d: 0.56, h: 0.04, color: "#eadcc6" });
+    const rugW = Math.min(w - 0.8, sofaW + 0.5);
+    addBox(faces, { x: sx - 0.15, y: ty - 0.15, z: 0.025, w: rugW, d: sy + 0.9 - ty, h: 0.015, color: mix(finish.fabric, "#e7dcc8", 0.45) });
+    const ax = x + 0.28;
+    const ay = sy - 0.15;
+    shadow(faces, ax, ay, 0.62, 0.62);
+    legs(faces, ax, ay, 0.62, 0.62, 0.12, "#5c4636");
+    addBox(faces, { x: ax, y: ay, z: 0.12, w: 0.62, d: 0.62, h: 0.28, color: finish.fabric });
+    addBox(faces, { x: ax, y: ay + 0.46, z: 0.36, w: 0.62, d: 0.16, h: 0.36, color: shade(finish.fabric, 0.9) });
+    addBox(faces, { x: ax + 0.08, y: ay + 0.12, z: 0.4, w: 0.28, d: 0.28, h: 0.1, color: cushion });
+    addBox(faces, { x: sx + sofaW + 0.12, y: sy + 0.15, z: 0, w: 0.28, d: 0.28, h: 0.04, color: "#d8d2c8" });
+    addBox(faces, { x: sx + sofaW + 0.2, y: sy + 0.23, z: 0.04, w: 0.08, d: 0.08, h: 1.15, color: "#c2b8aa" });
+    addBox(faces, { x: sx + sofaW + 0.08, y: sy + 0.12, z: 1.15, w: 0.32, d: 0.32, h: 0.22, color: "#f3efe6" });
+    const tvX = Math.min(x + w - 0.7, sx + sofaW + 0.28);
+    const tvY = far - 0.55;
+    shadow(faces, tvX, tvY, 0.55, 0.38);
+    addBox(faces, { x: tvX, y: tvY, z: 0, w: 0.55, d: 0.32, h: 0.4, color: "#6d5b4b" });
+    addBox(faces, { x: tvX + 0.04, y: tvY - 0.04, z: 0.42, w: 0.48, d: 0.05, h: 0.32, color: "#2c2c2c" });
+    windowOn(faces, sx + 0.15, far - 0.1, 1.2, Math.min(1.35, sofaW * 0.55), 0.85, "x", finish);
+    addBox(faces, { x: sx + sofaW * 0.72, y: far - 0.08, z: 1.28, w: 0.48, d: 0.03, h: 0.36, color: "#c46a4a" });
     return;
   }
   if (kind === "dining") {
@@ -492,13 +607,17 @@ export function canStand(occ: Occ, x: number, y: number): boolean {
 }
 
 export function cameraIn(room: RoomVisual): WalkCamera {
-  const inset = Math.min(Math.max(0.8, room.d * 0.22), room.d * 0.34);
-  return {
-    x: room.x + room.w * 0.48,
-    y: room.y + inset,
-    yaw: 0,
-    pitch: 0.22,
-  };
+  if (room.kind === "living") {
+    return { x: room.x + room.w * 0.5, y: room.y + room.d * 0.36, yaw: 0, pitch: 0.16 };
+  }
+  if (room.kind === "kitchen") {
+    return { x: room.x + room.w * 0.42, y: room.y + Math.min(room.d * 0.28, 1.15), yaw: 0, pitch: 0.18 };
+  }
+  if (room.kind === "bath") {
+    return { x: room.x + room.w - 0.75, y: room.y + room.d * 0.48, yaw: Math.PI / 2, pitch: 0.14 };
+  }
+  const inset = Math.min(Math.max(0.75, room.d * 0.3), room.d * 0.42);
+  return { x: room.x + room.w * 0.5, y: room.y + inset, yaw: 0, pitch: 0.18 };
 }
 
 export function stepWalk(camera: WalkCamera, occ: Occ, moveX: number, moveY: number, yawDelta: number, pitchDelta: number, dt: number): WalkCamera {
@@ -527,7 +646,7 @@ const SIN = Math.sin(Math.PI / 6);
 function isoPoint(point: V3): { x: number; y: number; depth: number } {
   return {
     x: (point.x - point.y) * COS,
-    y: -(point.x + point.y) * SIN * 0.58 - point.z * 0.92,
+    y: -(point.x + point.y) * SIN * 2.05 - point.z * 1.55,
     depth: point.x + point.y,
   };
 }
@@ -593,9 +712,9 @@ export function drawHouse(canvas: HTMLCanvasElement, scene: HouseScene, dots: bo
       maxY = Math.max(maxY, point.y);
     }
   }
-  const padX = 18;
-  const padTop = 78;
-  const padBottom = 148;
+  const padX = 8;
+  const padTop = 64;
+  const padBottom = 168;
   const spanX = Math.max(0.01, maxX - minX);
   const spanY = Math.max(0.01, maxY - minY);
   const scale = Math.min((width - padX * 2) / spanX, (height - padTop - padBottom) / spanY);
@@ -731,8 +850,12 @@ function faceInRoom(face: { points: V3[] }, room: RoomVisual): boolean {
   }
   x /= face.points.length;
   y /= face.points.length;
-  const pad = 0.08;
-  return x >= room.x - pad && x <= room.x + room.w + pad && y >= room.y - pad && y <= room.y + room.d + pad;
+  const pad = 0.25;
+  let insideCount = 0;
+  for (const point of face.points) {
+    if (point.x >= room.x - pad && point.x <= room.x + room.w + pad && point.y >= room.y - pad && point.y <= room.y + room.d + pad) insideCount += 1;
+  }
+  return insideCount === face.points.length && x >= room.x - pad && x <= room.x + room.w + pad && y >= room.y - pad && y <= room.y + room.d + pad;
 }
 
 export function drawInside(canvas: HTMLCanvasElement, scene: HouseScene, camera: WalkCamera, ceiling: string) {
@@ -749,14 +872,23 @@ export function drawInside(canvas: HTMLCanvasElement, scene: HouseScene, camera:
   const sky = packColor(ceiling);
   pixels.fill(sky);
   depth.fill(1e9);
-  const focal = height * 0.4;
+  const focal = height * 0.36;
   const horizon = height * 0.46;
   for (const face of scene.faces) {
     if (here && !faceInRoom(face, here)) continue;
-    if (face.normal.z < -0.5 && face.points[0] && face.points[0].z < 0) continue;
+    if (face.normal.z < -0.5) continue;
     const space = face.points.map((point) => toCamera(point, camera));
-    const nearWall = Math.abs(face.normal.z) < 0.2 && space.some((point) => point.y < 1.1);
-    if (nearWall) continue;
+    if (Math.abs(face.normal.z) < 0.2) {
+      let nearest = Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (const point of space) if (point.y < nearest) nearest = point.y;
+      for (const point of face.points) {
+        if (point.z < minZ) minZ = point.z;
+        if (point.z > maxZ) maxZ = point.z;
+      }
+      if (nearest < 1.8 && maxZ - minZ > 1.9) continue;
+    }
     const clipped = clipNear(space);
     if (clipped.length < 3) continue;
     const points = clipped.map((point) => ({
