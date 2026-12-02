@@ -59,6 +59,10 @@ Generate calls the Worker, which runs FLUX.2 [klein] 9B. Cap is 3 successful gen
 
 An uploaded after is read with Workers AI (`@cf/meta/llama-3.2-11b-vision-instruct`) into one editable line. If that call fails, the picture stays and the owner types the line. Later zones that follow the look keep their own before as the camera view. The uploaded picture is sent as a style reference (`input_image_1`) when the generate call can take one.
 
+A floor plan photo uses that same vision model (`POST /api/floor-plan`). The picture is sent at about 768 pixels on the long side. At Cloudflare’s published price for this model ($0.049 per million input tokens and $0.676 per million output tokens) one plan is well under one US cent, and it draws on the daily free neuron allowance. The walk is drawn in the app. It does not generate a picture and it does not call another service.
+
+On a machine with no Workers AI binding, the dev server cannot read a photo. It stands in with the Esseboom ground floor so the walk can be tried. A tiny picture fails, the same way a photo the model cannot read fails. A tall picture in that stand-in is treated as more than one floor, and the walk still uses the ground floor. Production does not use that stand-in.
+
 ## CallOut
 
 The preview is the scope text plus the before and after photos. It has no amounts. Send is blocked if the text contains an amount, a range, or a budget word. One request per zone.

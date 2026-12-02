@@ -8,7 +8,9 @@ import Callout from "./pages/Callout";
 import Capture from "./pages/Capture";
 import Chat, { QuestionsRedirect } from "./pages/Chat";
 import Gallery from "./pages/Gallery";
+import FloorMatch from "./pages/FloorMatch";
 import Home from "./pages/Home";
+import HouseWalk from "./pages/HouseWalk";
 import Properties from "./pages/Properties";
 import Work from "./pages/Work";
 import Zones from "./pages/Zones";
@@ -26,6 +28,8 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/properties" element={<Properties />} />
         <Route path="/plan" element={<Zones />} />
+        <Route path="/plan/floor" element={<FloorMatch />} />
+        <Route path="/plan/walk" element={<HouseWalk />} />
         <Route path="/you" element={<Navigate to="/budget" replace />} />
         <Route path="/zone/:zoneId" element={<Capture />} />
         <Route path="/zone/:zoneId/chat" element={<Chat />} />

@@ -10,7 +10,8 @@ import { suggestFromPictureChat } from "../lib/decisions";
 import { findLeak } from "../lib/leak";
 import { keepSpendZoneIds, placePhaseZones } from "../lib/spend";
 import { postThreadMessage, seedZoneThread } from "../lib/thread";
-import { emptyLink, withMessages, type CalloutRequest, type DecisionColumn, type Photo, type Plan, type Proposal, type ReactionKind, type SpendPhase, type State, type Zone, type ZoneKind } from "./types";
+import { retieRoom, zonesWithPlanSizes } from "../lib/floorPlan";
+import { emptyLink, withMessages, type CalloutRequest, type DecisionColumn, type FloorPlan, type Photo, type Plan, type Proposal, type ReactionKind, type SpendPhase, type State, type Zone, type ZoneKind } from "./types";
 
 const PHOTO_CAP = 6;
 
@@ -73,7 +74,10 @@ export type Action =
     }
   | { type: "approve-plan"; planId: string }
   | { type: "pushed"; planId: string; projectId: string; projectUrl: string }
-  | { type: "sent"; requests: CalloutRequest[] };
+  | { type: "sent"; requests: CalloutRequest[] }
+  | { type: "set-floor-plan"; plan: FloorPlan }
+  | { type: "match-floor-room"; propertyId: string; roomId: string; zoneId?: string; skipped: boolean }
+  | { type: "floor-size-choice"; propertyId: string; roomId: string; choice: "typed" | "plan" };
 
 function unique(items: string[]): string[] {
   const seen = new Set<string>();
@@ -133,6 +137,7 @@ export function reduce(state: State, action: Action): State {
         proposals: state.proposals.filter((proposal) => planIds.has(proposal.planId) && zoneIds.has(proposal.zoneId)),
         requests: state.requests.filter((request) => planIds.has(request.planId)),
         messages: (state.messages ?? []).filter((message) => zoneIds.has(message.zoneId)),
+        floorPlans: (state.floorPlans ?? []).filter((plan) => incoming.some((property) => property.id === plan.propertyId)),
         activePropertyId,
         activePlanId,
         sample: false,
@@ -598,6 +603,34 @@ export function reduce(state: State, action: Action): State {
       };
     case "sent":
       return { ...state, requests: [...state.requests, ...action.requests] };
+    case "set-floor-plan": {
+      const plan = action.plan;
+      const floorPlans = [...(state.floorPlans ?? []).filter((item) => item.propertyId !== plan.propertyId), plan];
+      return { ...state, floorPlans, zones: zonesWithPlanSizes(state.zones, plan) };
+    }
+    case "match-floor-room": {
+      const zone = action.zoneId ? state.zones.find((item) => item.id === action.zoneId) : undefined;
+      const floorPlans = (state.floorPlans ?? []).map((plan) => {
+        if (plan.propertyId !== action.propertyId) return plan;
+        return {
+          ...plan,
+          rooms: plan.rooms.map((room) => (room.id === action.roomId ? retieRoom(room, zone, action.skipped || !zone) : room)),
+        };
+      });
+      const plan = floorPlans.find((item) => item.propertyId === action.propertyId);
+      return { ...state, floorPlans, zones: plan ? zonesWithPlanSizes(state.zones, plan) : state.zones };
+    }
+    case "floor-size-choice": {
+      const floorPlans = (state.floorPlans ?? []).map((plan) => {
+        if (plan.propertyId !== action.propertyId) return plan;
+        return {
+          ...plan,
+          rooms: plan.rooms.map((room) => (room.id === action.roomId ? { ...room, sizeChoice: action.choice } : room)),
+        };
+      });
+      const plan = floorPlans.find((item) => item.propertyId === action.propertyId);
+      return { ...state, floorPlans, zones: plan ? zonesWithPlanSizes(state.zones, plan) : state.zones };
+    }
     default:
       return state;
   }

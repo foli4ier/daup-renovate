@@ -2,6 +2,7 @@ import { DEFAULT_SEED_ORIGIN } from "../src/lib/propertyLoad";
 import { PROPERTY_LIST_URL } from "../src/lib/properties";
 import { handlePropertyPost } from "../src/lib/propertyRoute";
 import { handleRenovateRequest } from "../src/lib/renovateRoute";
+import { floorPrompt, parseFloorReading } from "../src/lib/floorPlan";
 import { describePrompt, parseReading } from "../src/lib/reading";
 import { buildEditPrompt, capReached, MODEL_KLEIN, MODEL_VISION, withStyleReference, type PromptInput } from "../src/lib/prompt";
 
@@ -33,6 +34,10 @@ type DescribeBody = {
   imageBase64?: string;
   zoneName?: string;
   prompt?: string;
+};
+
+type FloorBody = {
+  imageBase64?: string;
 };
 
 function json(body: unknown, status = 200): Response {
@@ -203,6 +208,29 @@ async function describe(request: Request, env: Env): Promise<Response> {
   }
 }
 
+async function readFloor(request: Request, env: Env): Promise<Response> {
+  let body: FloorBody;
+  try {
+    body = (await request.json()) as FloorBody;
+  } catch {
+    return json({ ok: false });
+  }
+  if (!env.AI || !body.imageBase64) return json({ ok: false });
+  try {
+    const result = await env.AI.run(MODEL_VISION, {
+      prompt: floorPrompt(),
+      image: `data:image/jpeg;base64,${body.imageBase64}`,
+      max_tokens: 900,
+      temperature: 0.1,
+    });
+    const text = visionText(result) ?? "";
+    if (!parseFloorReading(text)) return json({ ok: false });
+    return json({ ok: true, text });
+  } catch {
+    return json({ ok: false });
+  }
+}
+
 async function properties(request: Request, env: Env): Promise<Response> {
   let body: unknown = {};
   try {
@@ -237,6 +265,7 @@ export default {
     }
     if (url.pathname === "/api/generate" && request.method === "POST") return generate(request, env);
     if (url.pathname === "/api/describe" && request.method === "POST") return describe(request, env);
+    if (url.pathname === "/api/floor-plan" && request.method === "POST") return readFloor(request, env);
     return env.ASSETS.fetch(request);
   },
 };
